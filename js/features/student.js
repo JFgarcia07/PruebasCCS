@@ -44,6 +44,7 @@ export const views = {
       ${p.show ? `<div class="big">${p.score} / ${p.max}</div><p class="mut">${pct}%</p>
         <p><span class="tag lvl ${esc(lv.cls)}">Nivel: ${esc(lv.name)}</span></p>
         <p class="lvltext">${esc(lv.text)}</p>` : '<p class="mut">Tu profesor te dará los resultados.</p>'}
+      ${p.reason === 'leave' ? '<p class="wrong">Tu examen se cerró automáticamente porque saliste de la página del examen.</p>' : ''}
       ${p.auto ? '<p class="mut">Se envió automáticamente al terminar el tiempo.</p>' : ''}
       <button data-act="home" style="margin-top:1rem">Volver al inicio</button></div>`;
   }
@@ -112,8 +113,17 @@ export function runExam(r) {
     state.stream.getVideoTracks()[0].addEventListener('ended', () => flag('La cámara se desconectó o se apagó'));
   } else stopStream();
   const on = (t, ev, fn) => { t.addEventListener(ev, fn); state.run.handlers.push([t, ev, fn]); };
-  on(document, 'visibilitychange', () => document.hidden && flag('Cambió de pestaña o minimizó la ventana'));
-  on(window, 'blur', () => !document.hidden && flag('La ventana perdió el foco'));
+  /* Con «cerrar al salir» el examen se envía solo al cambiar de pestaña o minimizar (perder el foco solo deja una alerta);
+     los primeros segundos no cuentan (avisos de permisos del navegador) */
+  const t0 = Date.now();
+  const leave = msg => {
+    if (!r.close_on_leave || Date.now() - t0 < 3000) return flag(msg);
+    if (!state.run || state.run.finishing || state.run.leaving) return;
+    state.run.leaving = true;
+    rpc('student_flag', { p_attempt: at.id, p_token: at.token, p_msg: msg + ' (examen cerrado automáticamente)' }).catch(() => { }).then(() => finishExam(false, 'leave'));
+  };
+  on(document, 'visibilitychange', () => document.hidden && leave('Cambió de pestaña o minimizó la ventana'));
+  on(window, 'blur', () => !document.hidden && flag('La ventana perdió el foco'));   // solo alerta: no cierra el examen
   on(document, 'copy', () => flag('Intentó copiar texto'));
   on(document, 'paste', () => flag('Intentó pegar texto'));
   on(window, 'beforeunload', e => { e.preventDefault(); e.returnValue = ''; });
@@ -154,7 +164,7 @@ export function markNav() {
   const p = $('#prog'); if (p) p.style.width = (n / state.run.at.order.length * 100) + '%';
 }
 
-export async function finishExam(auto) {
+export async function finishExam(auto, reason) {
   if (!state.run || state.run.finishing) return;
   state.run.finishing = true; clearTimeout(state.run.saveT);
   const { at } = state.run;
@@ -164,7 +174,7 @@ export async function finishExam(auto) {
       const r = await rpc('student_submit', { p_attempt: at.id, p_token: at.token, p_answers: at.answers });
       try { localStorage.removeItem('ans:' + at.id); } catch { }
       cleanupRun();
-      render('done', { show: r.show, score: r.score, max: r.max, levels: r.levels, auto });
+      render('done', { show: r.show, score: r.score, max: r.max, levels: r.levels, auto, reason });
       return;
     } catch (e) {
       if (!state.run) return;

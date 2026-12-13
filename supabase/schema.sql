@@ -168,7 +168,7 @@ begin
 
   return jsonb_build_object(
     'attempt_id', a.id, 'token', a.token, 'started_at', a.started_at, 'now', now(),
-    'minutes', e.minutes, 'title', e.title, 'camera', e.camera, 'show_score', e.show_score,
+    'minutes', e.minutes, 'title', e.title, 'camera', e.camera, 'show_score', e.show_score, 'close_on_leave', e.close_on_leave,
     'order', a.q_order, 'answers', a.answers,
     'questions', (select coalesce(jsonb_agg(q - 'correct' - 'answers'), '[]') from jsonb_array_elements(e.questions) q));
 end $$;
@@ -740,6 +740,9 @@ drop policy if exists shots_owner_select on public.shots;
 create policy shots_owner_select on public.shots for select to authenticated
   using (exists (select 1 from public.attempts a join public.exams e on e.id = a.exam_id
                  where a.id = attempt_id and (e.owner = auth.uid() or (e.admission and public.is_admin()))));
+
+-- Cerrar el examen automáticamente si el estudiante sale de la página (se activa por examen; student_start lo devuelve).
+alter table public.exams add column if not exists close_on_leave boolean not null default false;
 
 -- Solo se pueden corregir a mano las notas de pruebas de admisión.
 create or replace function public.admin_set_score(p_attempt uuid, p_score numeric) returns jsonb

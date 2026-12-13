@@ -63,3 +63,6 @@ Módulos ES nativos: no hay paso de compilación; Live Server, Netlify o Cloudfl
 ## Prueba de admisión vs. examen del maestro
 - Al crear o editar un examen hay una casilla **Es prueba de admisión**. Marcada: la administración ve sus resultados y cuenta en **Reportes** y **Coevaluación** (todo funciona como siempre). Sin marcar: es un examen propio del maestro y **solo él lo ve** (el servidor lo impide a la administración con RLS).
 - Los exámenes que ya existían quedan como admisión; los nuevos nacen sin marcar. **Vuelve a ejecutar `supabase/schema.sql`** para aplicar el cambio.
+
+## Cerrar el examen al salir de la página
+- Casilla opcional en el editor del examen. Si está activa, cuando el estudiante cambia de pestaña o minimiza la ventana, el examen se envía solo con las respuestas que llevaba y queda una alerta en su intento. Perder el foco de la ventana solo deja una alerta, no cierra. Los primeros 3 segundos no cuentan. Solo detecta lo que el navegador reporta: un programa que no le quita el foco a la ventana o un segundo dispositivo no se detectan. **Vuelve a ejecutar `supabase/schema.sql`.**

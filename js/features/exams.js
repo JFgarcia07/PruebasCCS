@@ -48,6 +48,7 @@ export const views = {
       <div><label>Duración (minutos)</label><input data-e="minutes" type="number" min="1" value="${e.minutes}"></div></div>
       <label class="chk"><input type="checkbox" data-e="admission" ${e.admission ? 'checked' : ''}> Es prueba de admisión (la administración ve sus resultados y se suman a los reportes; si no, solo la ves tú)</label>
       <label class="chk"><input type="checkbox" data-e="camera" ${e.camera ? 'checked' : ''}> Exigir cámara (fotos periódicas y registro de salidas de la pestaña)</label>
+      <label class="chk"><input type="checkbox" data-e="close_on_leave" ${e.close_on_leave ? 'checked' : ''}> Cerrar el examen automáticamente si el estudiante sale de la página (cambia de pestaña o minimiza la ventana)</label>
       <label class="chk"><input type="checkbox" data-e="shuffle" ${e.shuffle ? 'checked' : ''}> Mezclar el orden de las preguntas</label>
       <label class="chk"><input type="checkbox" data-e="show_score" ${e.show_score ? 'checked' : ''}> Mostrar la nota al estudiante al terminar</label>
       <label>Rúbrica de resultados (mensaje que verá el estudiante según su nota)</label>
@@ -69,7 +70,7 @@ export const views = {
 export const acts = {
   teacher: () => go('teacher'),
   newexam: () => {
-    state.ed = { _new: true, title: '', code: Math.random().toString(36).slice(2, 7).toUpperCase(), minutes: 30, admission: false, camera: true, shuffle: false, show_score: true, questions: [] };
+    state.ed = { _new: true, title: '', code: Math.random().toString(36).slice(2, 7).toUpperCase(), minutes: 30, admission: false, close_on_leave: false, camera: true, shuffle: false, show_score: true, questions: [] };
     go('editor');
   },
   edit: async el => { state.ed = await fullExam(el.dataset.id); go('editor'); },
@@ -133,7 +134,7 @@ export const acts = {
       if (x.audio && !/^(data:audio\/|https:\/\/)/i.test(x.audio)) return toast(`El audio de la pregunta ${i + 1} debe ser un archivo o un enlace https://.`, 'err');
       if (!x.audio) { delete x.audio; delete x.plays; }
     }
-    const row = { title: state.ed.title.trim(), code: state.ed.code, minutes: state.ed.minutes, admission: !!state.ed.admission, camera: state.ed.camera, shuffle: state.ed.shuffle, show_score: state.ed.show_score, questions: state.ed.questions,
+    const row = { title: state.ed.title.trim(), code: state.ed.code, minutes: state.ed.minutes, admission: !!state.ed.admission, close_on_leave: !!state.ed.close_on_leave, camera: state.ed.camera, shuffle: state.ed.shuffle, show_score: state.ed.show_score, questions: state.ed.questions,
       rubric_id: state.ed.rubric_id || null, levels: state.cache.rubrics.find(r => r.id === state.ed.rubric_id)?.levels || null };
     try {
       await q(state.ed._new ? sb.from('exams').insert(row) : sb.from('exams').update(row).eq('id', state.ed.id));
@@ -182,7 +183,7 @@ export async function onImportFile(t) {
       const x = JSON.parse(await t.files[0].text());
       for (const ex of Array.isArray(x) ? x : [x]) {
         if (!ex.questions || !ex.title) throw new Error('Archivo JSON no válido.');
-        const row = { title: ex.title, code: String(ex.code || uid()).toUpperCase(), minutes: ex.minutes || 30, admission: !!ex.admission, camera: !!ex.camera, shuffle: !!ex.shuffle, show_score: ex.show_score !== false, questions: ex.questions, ...(ex.levels ? { levels: ex.levels } : {}) };
+        const row = { title: ex.title, code: String(ex.code || uid()).toUpperCase(), minutes: ex.minutes || 30, admission: !!ex.admission, close_on_leave: !!ex.close_on_leave, camera: !!ex.camera, shuffle: !!ex.shuffle, show_score: ex.show_score !== false, questions: ex.questions, ...(ex.levels ? { levels: ex.levels } : {}) };
         for (let i = 0; ; i++) {
           const { error } = await sb.from('exams').insert(i ? { ...row, code: row.code + i } : row);
           if (!error) break; if (error.code !== '23505' || i > 20) throw error;
